@@ -8,6 +8,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -133,6 +134,33 @@ class Report:
             message = f"The check for time bombs didn't finish: {self.outcome.problem}"
             terminal.write_line(f"::error title=pytest-timebomb::{_escape(message)}")
 
+    def write_job_summary(self) -> None:
+        """Append the results to the GitHub Actions step summary."""
+        path = os.environ.get("GITHUB_STEP_SUMMARY")
+        if not path:
+            return
+        with Path(path).open("a", encoding="utf-8") as summary:
+            if self.outcome.problem:
+                summary.write(f"\nThe check didn't finish. {_cell(self.outcome.problem)}\n")
+            elif not self.outcome.time_bombs:
+                dates = _join_dates([moment.when for moment in self.outcome.tried])
+                summary.write(f"\nNo time bombs found. Dates tried: {dates or 'none'}.\n")
+            if bombs := self.time_bombs:
+                summary.write(
+                    "\n### Time bombs\n\n| Test | First fails on | Error |\n| --- | --- | --- |\n"
+                )
+                for bomb in bombs:
+                    error = _cell(main_error(bomb.error))
+                    summary.write(f"| {_cell(bomb.test)} | {bomb.fails_at.date()} | {error} |\n")
+            if accepted := self.accepted:
+                summary.write(
+                    "\n### Accepted time bombs\n\n"
+                    "| Test | First fails on | Reason |\n| --- | --- | --- |\n"
+                )
+                for bomb in accepted:
+                    reason = _cell(self.tests[bomb.test].accepted or "")
+                    summary.write(f"| {_cell(bomb.test)} | {bomb.fails_at.date()} | {reason} |\n")
+
     def write_json(self, path: Path) -> None:
         outcome = self.outcome
         data: dict[str, Any] = {
@@ -209,6 +237,11 @@ def _iso(when: datetime) -> str:
 
 def _join_dates(dates: Sequence[datetime]) -> str:
     return ", ".join(dict.fromkeys(when.date().isoformat() for when in dates))
+
+
+def _cell(text: str) -> str:
+    """Keep each value in one Markdown table cell."""
+    return "<br>".join(escape(text, quote=False).replace("|", "&#124;").splitlines())
 
 
 def _escape(text: str) -> str:

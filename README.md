@@ -129,6 +129,8 @@ jobs:
 ```
 
 The job fails if there is a time bomb, and each one is also shown as an error next to the test.
+The job summary lists each failing test, the first date it fails and the error. Accepted time bombs appear
+separately with their reasons. If none are found, the summary lists the dates tried.
 
 ## Choosing dates
 

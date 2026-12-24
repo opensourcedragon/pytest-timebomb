@@ -43,6 +43,7 @@ XDIST = pytest.mark.parametrize("extra", [(), ("-n2",)], ids=["plain", "xdist"])
 def not_on_github(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make these tests behave the same in our own CI as anywhere else."""
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
 
 
 def run(pytester: pytest.Pytester, *args: str) -> pytest.RunResult:
@@ -668,6 +669,47 @@ def test_accepted(): assert not {AFTER_EXPIRY}
     # The decorator is on line 4, which is where Python says the function starts.
     start = "::error file=project/test_suite.py,line=4,title=Time bomb::"
     assert note.startswith(f"{start}test_suite.py::test_known[100%25, a:b] {FOUND}%0A")
+
+
+def test_github_summary(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> None:
+    summary = pytester.path / "summary.md"
+    summary.write_text("Earlier results\n", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    pytester.makepyfile(
+        test_suite=f"""
+import pytest
+from datetime import date
+
+def test_failure():
+    if {AFTER_EXPIRY}:
+        raise ValueError("a | b")
+
+@pytest.mark.timebomb_ok(reason="known | issue\\nbeing fixed")
+def test_accepted(): assert not {AFTER_EXPIRY}
+"""
+    )
+    result = run(pytester, "--timebomb-at=3d")
+    assert result.ret == EXIT_TIME_BOMBS
+    text = summary.read_text(encoding="utf-8")
+    assert text.startswith("Earlier results\n")
+    assert f"| test_suite.py::test_failure | {EXPIRY} | ValueError: a &#124; b |" in text
+    assert (
+        f"| test_suite.py::test_accepted | {EXPIRY} | known &#124; issue<br>being fixed |" in text
+    )
+
+
+def test_github_summary_without_failures(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    summary = pytester.path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    pytester.makepyfile("def test_ok(): pass")
+    result = run(pytester, "--timebomb-at=tomorrow", "--timebomb-at=3d")
+    assert result.ret == 0
+    tomorrow = date.today() + timedelta(days=1)
+    assert summary.read_text(encoding="utf-8").strip() == (
+        f"No time bombs found. Dates tried: {tomorrow}, {EXPIRY}."
+    )
 
 
 def test_says_where_it_failed(pytester: pytest.Pytester) -> None:

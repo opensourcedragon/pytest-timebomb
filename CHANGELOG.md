@@ -11,5 +11,5 @@ The first version, which will be 0.1.0.
   fail, with the first day it fails.
 - `--timebomb-at` and the `timebomb_dates` setting choose the dates, including the end of the year and clock changes.
 - The `timebomb_ok` marker accepts a known case, with a reason.
-- Results as JSON, and as annotations in GitHub Actions.
+- Results as JSON, and as annotations and a job summary in GitHub Actions.
 - Works with pytest-xdist.

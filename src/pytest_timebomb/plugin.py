@@ -237,6 +237,7 @@ class Finder:
         self.report.write_terminal(terminalreporter)
         if os.environ.get("GITHUB_ACTIONS") == "true":
             self.report.write_annotations(terminalreporter)
+        self.report.write_job_summary()
 
 
 def _read_timeout(text: str) -> float | None:
