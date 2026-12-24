@@ -131,3 +131,15 @@ def test_clock_changes_are_tried_on_both_sides() -> None:
         (datetime(2027, 10, 31, 0, 30), "30 minutes before a clock change in Europe/London"),
         (datetime(2027, 10, 31, 1, 30), "30 minutes after a clock change in Europe/London"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        ("friday", datetime(2026, 12, 25, 9, 30)),
+        ("monday", datetime(2026, 12, 28, 9, 30)),
+        ("thursday", datetime(2026, 12, 31, 9, 30)),
+    ],
+)
+def test_weekdays_always_select_the_next_occurrence(day: str, expected: datetime) -> None:
+    assert resolve(day) == [(f"next {day}", expected)]

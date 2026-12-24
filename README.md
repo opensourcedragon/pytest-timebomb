@@ -144,6 +144,7 @@ pytest --timebomb-at defaults --timebomb-at year-end
 | `tomorrow`, `10d`, `2w`, `6m`, `1y` | That far from now |
 | `leap-day` | The next 29 February |
 | `year-end` | The last minute of the year |
+| `monday` through `sunday` | The next named weekday at the current time of day |
 | `dst:Europe/London` | 30 minutes before and after each of the next two clock changes in that time zone |
 | `2030-01-31`, `2030-01-31T18:00` | A fixed date, which is skipped once it has gone by |
 | `defaults` | The four default dates |
@@ -225,7 +226,7 @@ The code can be 0 when some tests couldn't be checked on every date. The last li
   compares one of those with Python's clock can be reported by mistake.
 - Files that a test writes also get the real date. A test that fails only because of that isn't reported, unless it
   reads the date with `os.scandir()` or something else that doesn't go through `os.stat()`.
-- Only failures on the dates it tries are found. A test that fails only on Sundays can be missed.
+- Only failures on the dates it tries are found. Use `--timebomb-at sunday` to check a Sunday-specific failure.
 - The search for the first day assumes that a test keeps failing once it starts. If it fails on and off, the date shown
   is a day on which it fails, but maybe not the first.
 - If a test crashes Python or hangs on a later date, the check stops there and says which test was running.
