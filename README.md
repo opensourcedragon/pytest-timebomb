@@ -62,6 +62,9 @@ The test failed with the clock on 29 February 2028, so the plugin searched the d
 which it fails. The other test uses a date too, but it can't go wrong, so it isn't reported. Each rerun starts at the
 current time of day, so you will see another time than 09:30.
 
+When the same error at the same location affects several tests at the same time, the terminal shows the
+first three test names and how many more share that error. The total and JSON report still count every test.
+
 To fix a time bomb, work the date out from today:
 
 ```python

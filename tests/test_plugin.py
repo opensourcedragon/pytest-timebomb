@@ -178,6 +178,46 @@ def test_conftest_that_breaks_later(pytester: pytest.Pytester, folder: str) -> N
     assert data["not_checked"] == []
 
 
+def test_shared_conftest_error_is_reported_once(pytester: pytest.Pytester) -> None:
+    shared = pytester.path / "shared"
+    shared.mkdir()
+    shared.joinpath("conftest.py").write_text(
+        f"from datetime import date\nif {AFTER_EXPIRY}: raise RuntimeError('licence expired')\n"
+    )
+    shared.joinpath("test_shared.py").write_text(
+        "\n".join(f"def test_shared_{n}(): pass" for n in range(5))
+    )
+    pytester.makepyfile(
+        test_other=f"""
+        from datetime import date
+
+        def test_other():
+            if {AFTER_EXPIRY}: raise RuntimeError('other expiry')
+
+        def test_same_message():
+            if {AFTER_EXPIRY}: raise RuntimeError('licence expired')
+        """
+    )
+    result, data = run_json(pytester)
+    assert result.ret == EXIT_TIME_BOMBS
+    result.stdout.fnmatch_lines(
+        [
+            f"shared/test_shared.py::test_shared_0 {FOUND}",
+            f"shared/test_shared.py::test_shared_1 {FOUND}",
+            f"shared/test_shared.py::test_shared_2 {FOUND}",
+            "*and 2 more*",
+            "*licence expired*",
+            "7 found. Dates tried: *",
+        ]
+    )
+    result.stdout.no_fnmatch_line(f"*::test_shared_3 {FOUND}")
+    result.stdout.no_fnmatch_line(f"*::test_shared_4 {FOUND}")
+    # The same message at a different location is a different error.
+    assert str(result.stdout).count("licence expired") == 2
+    assert str(result.stdout).count("other expiry") == 1
+    assert len(data["time_bombs"]) == 7
+
+
 def test_fixture_that_fails_later(pytester: pytest.Pytester) -> None:
     pytester.makepyfile(
         f"""

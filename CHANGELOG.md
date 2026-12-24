@@ -12,4 +12,5 @@ The first version, which will be 0.1.0.
 - `--timebomb-at` and the `timebomb_dates` setting choose the dates, including the end of the year and clock changes.
 - The `timebomb_ok` marker accepts a known case, with a reason.
 - Results as JSON, and as annotations in GitHub Actions.
+- Group repeated errors in the terminal report, while still counting every affected test.
 - Works with pytest-xdist.

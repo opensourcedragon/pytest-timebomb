@@ -58,20 +58,39 @@ class Report:
     def write_terminal(self, terminal: pytest.TerminalReporter) -> None:
         terminal.section("time bombs")
         outcome = self.outcome
+        groups: dict[tuple[str, str, str, str, str], list[TimeBomb]] = {}
         for bomb in self.time_bombs:
-            terminal.write_line(f"{bomb.test} {_headline(bomb)}", red=True)
-            place = f" ({where})" if (where := place_of_error(bomb.error)) else ""
-            terminal.write_line(
-                f"    clock at {show_minute(bomb.fails_at)}: {main_error(bomb.error)}{place}"
+            error = main_error(bomb.error)
+            where = place_of_error(bomb.error)
+            # Without a location, there is no way to know if two failures are
+            # shared. In verbose mode, keep distinct full tracebacks separate.
+            key = (
+                show_minute(bomb.fails_at),
+                error,
+                where,
+                bomb.error if terminal.verbosity > 0 else "",
+                bomb.test if not where else "",
             )
+            groups.setdefault(key, []).append(bomb)
+
+        for (clock, error, where, _, _), group in groups.items():
+            for bomb in group[:3]:
+                terminal.write_line(f"{bomb.test} {_headline(bomb)}", red=True)
+            if len(group) > 3:
+                terminal.write_line(f"    and {len(group) - 3} more", red=True)
+            place = f" ({where})" if where else ""
+            terminal.write_line(f"    clock at {clock}: {error}{place}")
             if terminal.verbosity > 0:
-                for line in bomb.error.splitlines():
+                for line in group[0].error.splitlines():
                     terminal.write_line(f"    | {line}".rstrip())
-            if self.tests[bomb.test].accepted == "":
-                terminal.write_line(
-                    "    Its timebomb_ok marker is ignored because it has no reason. Write "
-                    '@pytest.mark.timebomb_ok(reason="...")'
-                )
+            for bomb in group:
+                if self.tests[bomb.test].accepted == "":
+                    subject = "Its" if len(group) == 1 else f"{bomb.test}'s"
+                    terminal.write_line(
+                        f"    {subject} timebomb_ok marker is ignored because it has no reason. "
+                        "Write "
+                        '@pytest.mark.timebomb_ok(reason="...")'
+                    )
         for bomb in self.accepted:
             reason = self.tests[bomb.test].accepted
             terminal.write_line(f"{bomb.test} {_headline(bomb)}. Accepted: {reason}", yellow=True)
