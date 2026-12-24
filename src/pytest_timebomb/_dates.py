@@ -10,10 +10,12 @@ from zoneinfo import ZoneInfo
 DEFAULT_SPECS = ("tomorrow", "1m", "1y", "leap-day")
 """What ``defaults`` stands for."""
 
+WEEKDAYS = {name.lower(): index for index, name in enumerate(calendar.day_name)}
+
 MAX_YEARS = 100
 
 HELP = (
-    "tomorrow, 10d, 2w, 6m, 1y, leap-day, year-end, dst:Europe/London, 2030-01-31, "
+    "tomorrow, monday through sunday, 10d, 2w, 6m, 1y, leap-day, year-end, dst:Europe/London, 2030-01-31, "
     "2030-01-31T18:00 or defaults"
 )
 
@@ -110,6 +112,9 @@ def parse(spec: str, now: datetime) -> list[Moment]:
         return [moment for default in DEFAULT_SPECS for moment in parse(default, now)]
     if spec == "tomorrow":
         return [Moment("tomorrow", now + timedelta(days=1))]
+    if spec in WEEKDAYS:
+        days = (WEEKDAYS[spec] - now.weekday()) % 7 or 7
+        return [Moment(f"next {spec}", now + timedelta(days=days))]
     if spec == "leap-day":
         return [Moment("next 29 February", next_leap_day(now))]
     if spec == "year-end":
