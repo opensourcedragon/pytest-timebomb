@@ -237,6 +237,16 @@ The code can be 0 when some tests couldn't be checked on every date. The last li
   checked. If the number of parameters stays the same, they are matched by position.
 - It only checks Python tests that run under pytest.
 
+## With Django
+
+Tested with Django 6.1.4, pytest-django 4.14.0 and SQLite on Python 3.12 (Windows). The test project had one model with an expiry date and two pytest-django tests: one that only fails after 2027-06-01, and one that always passes.
+
+- `pytest --timebomb`: 2 passed, exit 10; found the future failure at 2027-06-01.
+- `pytest --timebomb -n 2`: same result with two xdist workers.
+- `pytest --timebomb --reuse-db`: same result; the reused SQLite test database is fine.
+
+Each rerun sets up its own test database. The database clock does not move, so a test that compares the database's `Now()` with Python's `date.today()` can be reported by mistake (see Limitations). Tests that compare Python dates behave as expected.
+
 ## Similar tools
 
 - [time-machine](https://github.com/adamchainz/time-machine) and [freezegun](https://github.com/spulec/freezegun) let
